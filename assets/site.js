@@ -101,4 +101,13 @@ const SITE_CATEGORIES = [
   if (sidebar) renderSidebar(sidebar);
   const index = document.getElementById("indexCards");
   if (index) renderIndex(index);
+
+  // ---------- 全ページ共通：Copyright表示 ----------
+  // 本文の読み込み完了後に、テストページは本文カラム（.content）の末尾、トップページは body の末尾へ追加します
+  document.addEventListener("DOMContentLoaded", () => {
+    const footer = document.createElement("footer");
+    footer.className = "site-footer";
+    footer.textContent = "© 2026 Nihon Knowledge Co., Ltd. All rights reserved.";
+    (document.querySelector(".content") || document.body).appendChild(footer);
+  });
 })();
