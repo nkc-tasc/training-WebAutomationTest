@@ -185,3 +185,49 @@ textarea {
 .hidden {
   display: none !important;
 }
+
+/* =========================================================
+   練習用の共通機能（assets/practice.js）
+   ========================================================= */
+/* 判定表示：data-result="ok" / "ng" */
+[data-result="ok"] { color: var(--ok); font-weight: bold; }
+[data-result="ng"] { color: var(--ng); font-weight: bold; }
+
+/* 課題カード（新しいページ共通） */
+.task {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  max-width: 960px;
+  box-sizing: border-box;
+}
+.task-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: var(--primary);
+}
+.task-instruction {
+  margin: 0 0 12px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.task .judge {
+  margin-top: 10px;
+  min-height: 1.4em;
+}
+.task-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+select {
+  padding: 0.45rem 0.6rem;
+  font-size: 1rem;
+  font-family: inherit;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+}

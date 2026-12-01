@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Deep Table XPath Test</title>
   <link rel="stylesheet" href="assets/common.css">
+  <script src="assets/practice.js"></script>
   <style>
     .container { max-width: 1100px; margin: 0; padding: 0; }
     .cardLike { background: #fff; border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); margin-bottom: 16px; }
@@ -68,7 +69,8 @@
   <p class="page-explain">
     tableレイアウトを多重にネストし、最深部に「拠点 ＞ 部署 ＞ 社員」の表を配置しています。<br>
     ボタンはすべて同じ「選択」で、同じ氏名の社員が複数の部署にいます。<br>
-    上位の階層（拠点・部署）をたどって、指示された要素を特定してください。
+    上位の階層（拠点・部署）をたどって、指示された要素を特定してください。<br>
+    拠点・部署・社員の内容は、ページを開くたびに変わります。
   </p>
 
   <div class="container">
@@ -94,7 +96,7 @@
 
       <div class="toolbar">
         <button type="button" id="reloadBtn">リロード</button>
-        <span class="small">（課題がランダムに変わります。表の内容は常に同じです）</span>
+        <span class="small">（課題がランダムに変わります。表の内容はリロードでは変わりません）</span>
       </div>
 
       <details class="hint">
@@ -183,27 +185,25 @@
   </div>
 
 <script>
-  // ---------------------------------------------------------
-  // 固定データ（拠点 ＞ 部署 ＞ 社員）。同じ氏名が複数の部署に存在します。
-  // ---------------------------------------------------------
-  const DATA = [
-    { site: "東京本社", depts: [
-      { dept: "営業部", members: ["佐藤", "鈴木", "高橋", "田中"] },
-      { dept: "開発部", members: ["佐藤", "伊藤", "渡辺", "山本"] },
-      { dept: "総務部", members: ["中村", "鈴木", "小林", "加藤"] },
-    ]},
-    { site: "大阪支社", depts: [
-      { dept: "営業部", members: ["佐藤", "吉田", "山田", "田中"] },
-      { dept: "開発部", members: ["鈴木", "伊藤", "松本", "井上"] },
-      { dept: "総務部", members: ["佐藤", "木村", "林", "高橋"] },
-    ]},
-    { site: "福岡支社", depts: [
-      { dept: "営業部", members: ["清水", "鈴木", "山口", "田中"] },
-      { dept: "開発部", members: ["佐藤", "森", "池田", "渡辺"] },
-      { dept: "総務部", members: ["橋本", "伊藤", "石川", "高橋"] },
-    ]},
-  ];
   const POSITIONS = ["部長", "課長", "主任", "一般"];
+
+  // データを生成（氏名の候補を少なくして、同姓を多く発生させる）
+  const SITE_POOL = ["東京本社", "大阪支社", "福岡支社", "名古屋支社", "札幌支社", "仙台支社"];
+  const DEPT_POOL = ["営業部", "開発部", "総務部", "人事部", "経理部"];
+  const NAME_POOL = ["佐藤", "鈴木", "高橋", "田中", "伊藤", "渡辺", "山本", "中村", "小林", "加藤", "吉田", "山田"];
+
+  function generateData(cfg) {
+    return Practice.sample(SITE_POOL, cfg.sites).map(site => ({
+      site,
+      depts: Practice.sample(DEPT_POOL, cfg.depts).map(dept => ({
+        dept,
+        members: Practice.sample(NAME_POOL, Practice.int(cfg.min, cfg.max)),
+      })),
+    }));
+  }
+
+  const DATA = generateData({ sites: 3, depts: 3, min: 4, max: 5 });
+  const positionOf = (m) => POSITIONS[Math.min(m, POSITIONS.length - 1)];
 
   // 社員番号：拠点番号 + 部署番号 + 連番3桁（例：21003）
   const empNo = (s, d, m) => `${s + 1}${d + 1}${String(m + 1).padStart(3, "0")}`;
@@ -233,7 +233,7 @@
                   <tr>
                     <td>${empNo(s, d, m)}</td>
                     <td>${name}</td>
-                    <td>${POSITIONS[m]}</td>
+                    <td>${positionOf(m)}</td>
                     <td><button type="button">選択</button></td>
                   </tr>`).join("")}
                 </tbody>
@@ -252,13 +252,13 @@
   let targetButton = null;
   let targetValue = null;
 
-  const pick = () => ALL[Math.floor(Math.random() * ALL.length)];
+  const pick = () => Practice.pick(ALL);
   const describe = (t) => `拠点：${t.site}\n部署：${t.dept}\n氏名：${t.name}`;
 
   function setJudge(id, text, ok) {
     const el = document.getElementById(id);
-    el.textContent = text;
     el.className = "judge" + (ok === undefined ? "" : ok ? " ok" : " ng");
+    Practice.judge(el, ok === undefined ? null : ok, text);
   }
 
   function resetMissions() {

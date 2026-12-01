@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>存在と表示のちがい</title>
+  <link rel="stylesheet" href="assets/common.css">
+  <script src="assets/practice.js"></script>
+  <style>
+    /* 課題１：さまざまな方法で隠したボタン */
+    .hide-display { display: none; }
+    .hide-visibility { visibility: hidden; }
+    .hide-zero { width: 0; height: 0; padding: 0; overflow: hidden; border: 0; }
+    .btn-area { position: relative; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-height: 44px; }
+
+    /* 課題２：スクロール領域 */
+    .terms {
+      height: 160px;
+      overflow-y: auto;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      padding: 10px 14px;
+      background: #fafafa;
+      line-height: 1.8;
+      font-size: 14px;
+      max-width: 560px;
+    }
+
+    /* 課題３：オーバーレイ */
+    .overlay-wrap { position: relative; max-width: 560px; padding: 16px; border: 1px dashed #ccc; border-radius: 8px; min-height: 90px; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(30, 42, 74, 0.55);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: #fff;
+      font-weight: bold;
+    }
+    .overlay button { background: #fff; color: var(--primary); }
+
+    /* 課題４：折りたたみ */
+    .accordion-head { background: #f0f2f7; color: var(--text); width: 100%; max-width: 560px; text-align: left; }
+    .accordion-head:hover { background: #e4e8f2; }
+    .accordion-body { max-width: 560px; padding: 12px; border: 1px solid #e0e3ea; border-top: 0; border-radius: 0 0 6px 6px; box-sizing: border-box; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <script src="assets/site.js"></script>
+
+  <div class="content">
+  <div class="page-head">
+    <h1 class="page-title" id="pageTitle">VisibilityTest<span class="page-subtitle">存在と表示のちがい</span></h1>
+  </div>
+
+  <p class="page-explain">
+    DOMには「存在する」けれど「見えない・操作できない」要素を扱う練習です。
+  </p>
+
+  <!-- 課題１ -->
+  <section class="task" id="task1">
+    <h2 class="task-title">課題１：見えている「登録」ボタンだけを押す</h2>
+    <p class="task-instruction">「登録」ボタンがいくつもDOMにありますが、画面に見えているのは1つだけです。見えているボタンを押してください。</p>
+    <div class="btn-area" id="task1Area" data-testid="task1-area"></div>
+    <div class="judge" id="task1Judge" aria-live="polite" data-testid="task1-judge"></div>
+  </section>
+
+  <!-- 課題２ -->
+  <section class="task" id="task2">
+    <h2 class="task-title">課題２：最後までスクロールしてから同意する</h2>
+    <p class="task-instruction">利用規約を最後までスクロールすると、「同意する」チェックボックスが有効になります。チェックして「次へ」を押してください。</p>
+    <div class="terms" id="terms" tabindex="0" data-testid="terms"></div>
+    <div class="task-row" style="margin-top:10px;">
+      <label><input type="checkbox" id="agree" data-testid="agree" disabled> 同意する</label>
+      <button type="button" id="task2Next" data-testid="task2-next">次へ</button>
+    </div>
+    <div class="judge" id="task2Judge" aria-live="polite" data-testid="task2-judge"></div>
+  </section>
+
+  <!-- 課題３ -->
+  <section class="task" id="task3">
+    <h2 class="task-title">課題３：お知らせを閉じてから保存する</h2>
+    <p class="task-instruction">「保存」ボタンの上にお知らせ（オーバーレイ）がかぶさります。お知らせを閉じてから「保存」を押してください。</p>
+    <div class="overlay-wrap" id="task3Wrap">
+      <p style="margin:0 0 10px;">入力内容を保存します。</p>
+      <button type="button" id="task3Save" data-testid="task3-save">保存</button>
+    </div>
+    <div class="judge" id="task3Judge" aria-live="polite" data-testid="task3-judge"></div>
+  </section>
+
+  <!-- 課題４ -->
+  <section class="task" id="task4">
+    <h2 class="task-title">課題４：折りたたまれた入力欄を開いて入力する</h2>
+    <p class="task-instruction" id="task4Instruction"></p>
+    <button type="button" class="accordion-head" id="task4Toggle" aria-expanded="false" aria-controls="task4Body" data-testid="task4-toggle">▶ 詳細設定</button>
+    <div class="accordion-body" id="task4Body" hidden>
+      <div class="task-row">
+        <label for="task4Input">表示名</label>
+        <input type="text" id="task4Input" autocomplete="off" data-testid="task4-input">
+        <button type="button" id="task4Apply" data-testid="task4-apply">適用</button>
+      </div>
+    </div>
+    <div class="judge" id="task4Judge" aria-live="polite" data-testid="task4-judge"></div>
+  </section>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- 課題１ ----------
+  // 隠し方の種類（見えているボタンは1つだけ）
+  const HIDE_TYPES = [
+    { cls: "hide-display" },       // display: none
+    { cls: "hide-visibility" },    // visibility: hidden
+    { attr: "hidden" },            // hidden 属性
+    { cls: "hide-zero" },          // 大きさ0
+    { cls: "hide-display", wrap: true }, // 親要素ごと非表示
+  ];
+  // 見えているボタンは左から4番目（DOM上の順番）に固定
+  const buttons = HIDE_TYPES.slice(0, 3).concat([{ visible: true }], HIDE_TYPES.slice(3));
+  buttons.forEach((def) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "登録";
+    btn.setAttribute("data-testid", "register");
+    if (def.cls) btn.className = def.cls;
+    if (def.attr) btn.setAttribute(def.attr, "");
+    btn.addEventListener("click", () => {
+      Practice.judge("task1Judge", !!def.visible, def.visible ? "正解！" : "不正解（見えていないボタンが押されました）");
+    });
+    if (def.wrap) {
+      const wrap = document.createElement("span");
+      wrap.className = def.cls;
+      btn.className = "";
+      wrap.appendChild(btn);
+      $("task1Area").appendChild(wrap);
+    } else {
+      $("task1Area").appendChild(btn);
+    }
+  });
+
+  // ---------- 課題２ ----------
+  const ARTICLES = 10;
+  $("terms").innerHTML = Array.from({ length: ARTICLES }, (_, i) =>
+    `<p><strong>第${i + 1}条</strong>　本サービスの利用にあたり、利用者は本規約の各条項に同意したものとみなします。これは練習用のダミー文章です。</p>`
+  ).join("") + '<p id="termsEnd" data-testid="terms-end">― 以上 ―</p>';
+  $("terms").addEventListener("scroll", () => {
+    const t = $("terms");
+    if (t.scrollTop + t.clientHeight >= t.scrollHeight - 4) $("agree").disabled = false;
+  });
+  $("task2Next").addEventListener("click", () => {
+    if (!$("agree").checked) return Practice.judge("task2Judge", false, "不正解（同意にチェックされていません）");
+    Practice.judge("task2Judge", true);
+  });
+
+  // ---------- 課題３ ----------
+  function showOverlay() {
+    const ov = document.createElement("div");
+    ov.className = "overlay";
+    ov.id = "task3Overlay";
+    ov.setAttribute("data-testid", "task3-overlay");
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-label", "お知らせ");
+    ov.innerHTML = '<span>お知らせ：メンテナンスのお知らせです</span><button type="button" id="task3Close" data-testid="task3-close">閉じる</button>';
+    ov.querySelector("button").addEventListener("click", () => ov.remove());
+    $("task3Wrap").appendChild(ov);
+  }
+  showOverlay();
+  $("task3Save").addEventListener("click", () => {
+    // オーバーレイがある間はクリックが届かないため、ここに来るのは閉じた後だけ
+    Practice.judge("task3Judge", !$("task3Overlay"));
+  });
+
+  // ---------- 課題４ ----------
+  const task4Answer = "テスト太郎";
+  $("task4Instruction").textContent = `「詳細設定」を開き、表示名に「${task4Answer}」と入力して「適用」を押してください。`;
+  $("task4Toggle").addEventListener("click", () => {
+    const open = $("task4Body").hidden;
+    $("task4Body").hidden = !open;
+    $("task4Toggle").setAttribute("aria-expanded", String(open));
+    $("task4Toggle").textContent = (open ? "▼" : "▶") + " 詳細設定";
+  });
+  $("task4Apply").addEventListener("click", () => {
+    Practice.judge("task4Judge", $("task4Input").value.trim() === task4Answer);
+  });
+</script>
+  </div>
+</div>
+</body>
+</html>

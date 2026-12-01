@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>並べ替えと絞り込みの検証</title>
+  <link rel="stylesheet" href="assets/common.css">
+  <script src="assets/practice.js"></script>
+  <style>
+    .filters { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+    .filters input[type="text"] { width: 200px; }
+    .count { margin-left: auto; color: var(--muted); font-size: 14px; }
+    table.products { width: 100%; border-collapse: collapse; margin-top: 12px; background: #fff; }
+    table.products th, table.products td { border: 1px solid #ddd; padding: 6px 10px; font-size: 14px; text-align: left; }
+    table.products th { background: #fafafa; padding: 0; }
+    table.products th button {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      color: var(--text);
+      font-weight: bold;
+      border-radius: 0;
+      padding: 8px 10px;
+    }
+    table.products th button:hover { background: #eef1f8; }
+    table.products th button::after { content: " ⇅"; color: #aab; }
+    table.products th[aria-sort="ascending"] button::after { content: " ▲"; color: var(--primary); }
+    table.products th[aria-sort="descending"] button::after { content: " ▼"; color: var(--primary); }
+    table.products td.num { text-align: right; }
+    .tasks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .tasks > div { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+    @media (max-width: 800px) { .tasks { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <script src="assets/site.js"></script>
+
+  <div class="content">
+  <div class="page-head">
+    <h1 class="page-title" id="pageTitle">SortFilterTest<span class="page-subtitle">並べ替えと絞り込みの検証</span></h1>
+  </div>
+
+  <p class="page-explain">
+    見出しをクリックすると並べ替え（昇順 → 降順）、上の入力欄で絞り込みができる商品一覧です。<br>
+    表の内容を読み取り、「並び順が正しいか」「件数が正しいか」を検証するテストを作ってみてください。
+  </p>
+
+  <section class="task">
+    <div class="tasks">
+      <div>
+        <h2 class="task-title">課題１：条件に合う商品を探す</h2>
+        <p class="task-instruction" id="task1Instruction"></p>
+        <div class="task-row">
+          <label for="task1Input">商品コード</label>
+          <input type="text" id="task1Input" autocomplete="off" style="width:120px;" data-testid="task1-input">
+          <button type="button" id="task1Answer" data-testid="task1-answer">判定する</button>
+        </div>
+        <div class="judge" id="task1Judge" aria-live="polite" data-testid="task1-judge"></div>
+      </div>
+      <div>
+        <h2 class="task-title">課題２：件数を数える</h2>
+        <p class="task-instruction" id="task2Instruction"></p>
+        <div class="task-row">
+          <label for="task2Input">件数</label>
+          <input type="text" id="task2Input" inputmode="numeric" autocomplete="off" style="width:100px;" data-testid="task2-input">
+          <button type="button" id="task2Answer" data-testid="task2-answer">判定する</button>
+        </div>
+        <div class="judge" id="task2Judge" aria-live="polite" data-testid="task2-judge"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="task">
+    <div class="filters">
+      <label>商品名 <input type="text" id="keyword" placeholder="部分一致で絞り込み" autocomplete="off" data-testid="filter-keyword"></label>
+      <label>カテゴリ
+        <select id="category" data-testid="filter-category">
+          <option value="">すべて</option>
+        </select>
+      </label>
+      <button type="button" class="secondary" id="clearFilter" data-testid="filter-clear">条件をクリア</button>
+      <span class="count">表示件数：<span id="rowCount" data-testid="row-count"></span>件</span>
+    </div>
+    <table class="products" aria-label="商品一覧" data-testid="products-table">
+      <thead>
+        <tr id="headRow"></tr>
+      </thead>
+      <tbody id="productsBody"></tbody>
+    </table>
+  </section>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const TOTAL = 30;
+
+  // ---------- データ生成 ----------
+  const CATEGORIES = {
+    "文房具": ["ボールペン", "ノート", "ホチキス", "付せん", "ファイル", "はさみ"],
+    "家電": ["電気ケトル", "ドライヤー", "扇風機", "加湿器", "炊飯器", "掃除機"],
+    "食品": ["コーヒー豆", "緑茶", "クッキー", "カップ麺", "チョコレート", "米"],
+    "日用品": ["タオル", "洗剤", "歯ブラシ", "ティッシュ", "せっけん", "マスク"],
+  };
+  const COLORS = ["", "（白）", "（黒）", "（大）", "（小）", "（徳用）"];
+  const usedPrices = new Set();
+  const usedNames = new Set();
+  const PRODUCTS = Array.from({ length: TOTAL }, (_, i) => {
+    const category = Practice.pick(Object.keys(CATEGORIES));
+    let name;
+    do { name = Practice.pick(CATEGORIES[category]) + Practice.pick(COLORS); } while (usedNames.has(name));
+    usedNames.add(name);
+    let price;
+    do { price = Practice.int(3, 2500) * 10; } while (usedPrices.has(price)); // 価格は重複なし（300円〜25,000円）
+    usedPrices.add(price);
+    return {
+      code: "P-" + String(i + 1).padStart(3, "0"),
+      name,
+      category,
+      price,
+      stock: Practice.chance(0.2) ? 0 : Practice.int(1, 120),
+    };
+  });
+
+  const COLUMNS = [
+    { key: "code", label: "商品コード" },
+    { key: "name", label: "商品名" },
+    { key: "category", label: "カテゴリ" },
+    { key: "price", label: "価格", num: true },
+    { key: "stock", label: "在庫", num: true },
+  ];
+  const fmt = (col, v) => col.key === "price" ? v.toLocaleString("ja-JP") + "円" : String(v);
+
+  // ---------- 課題 ----------
+  const usedCats = Object.keys(CATEGORIES).filter((c) => PRODUCTS.some((p) => p.category === c));
+  const task1Cat = Practice.pick(usedCats);
+  const task1Answer = PRODUCTS.filter((p) => p.category === task1Cat).sort((a, b) => b.price - a.price)[0].code;
+  $("task1Instruction").textContent = `カテゴリ「${task1Cat}」の中で、価格が最も高い商品の商品コードを入力してください。`;
+
+  const task2Cat = Practice.pick(usedCats);
+  const task2Answer = PRODUCTS.filter((p) => p.category === task2Cat && p.stock === 0).length;
+  $("task2Instruction").textContent = `カテゴリ「${task2Cat}」の中で、在庫が 0 の商品は何件ありますか？`;
+
+  $("task1Answer").addEventListener("click", () => {
+    Practice.judge("task1Judge", $("task1Input").value.trim().toUpperCase() === task1Answer);
+  });
+  $("task2Answer").addEventListener("click", () => {
+    Practice.judge("task2Judge", $("task2Input").value.trim() === String(task2Answer));
+  });
+
+  // ---------- 並べ替え・絞り込み ----------
+  let sortKey = null;
+  let sortDir = 1; // 1：昇順、-1：降順
+
+  Object.keys(CATEGORIES).forEach((c) => {
+    $("category").insertAdjacentHTML("beforeend", `<option value="${c}">${c}</option>`);
+  });
+
+  function compare(a, b, col) {
+    if (col.num) return a[col.key] - b[col.key];
+    return String(a[col.key]).localeCompare(String(b[col.key]), "ja");
+  }
+
+  function render() {
+    $("headRow").innerHTML = COLUMNS.map((c) => {
+      const sort = c.key === sortKey ? (sortDir === 1 ? "ascending" : "descending") : "none";
+      return `<th aria-sort="${sort}"><button type="button" data-key="${c.key}" data-testid="sort-${c.key}">${c.label}</button></th>`;
+    }).join("");
+
+    const kw = $("keyword").value.trim();
+    const cat = $("category").value;
+    let rows = PRODUCTS.filter((p) => (!kw || p.name.includes(kw)) && (!cat || p.category === cat));
+    if (sortKey) {
+      const col = COLUMNS.find((c) => c.key === sortKey);
+      rows = rows.slice().sort((a, b) => compare(a, b, col) * sortDir);
+    }
+    $("productsBody").innerHTML = rows.map((p) =>
+      `<tr>${COLUMNS.map((c) => `<td${c.num ? ' class="num"' : ""}>${fmt(c, p[c.key])}</td>`).join("")}</tr>`
+    ).join("");
+    $("rowCount").textContent = String(rows.length);
+  }
+
+  $("headRow").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-key]");
+    if (!btn) return;
+    const key = btn.getAttribute("data-key");
+    if (sortKey === key) sortDir = -sortDir;
+    else { sortKey = key; sortDir = 1; }
+    render();
+  });
+  $("keyword").addEventListener("input", render);
+  $("category").addEventListener("change", render);
+  $("clearFilter").addEventListener("click", () => {
+    $("keyword").value = "";
+    $("category").value = "";
+    render();
+  });
+
+  render();
+</script>
+  </div>
+</div>
+</body>
+</html>

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>自動更新テスト</title>
   <link rel="stylesheet" href="assets/common.css">
+  <script src="assets/practice.js"></script>
   <style>
     main { max-width: 600px; margin: 0; padding: 0; }
     .card { background: #fff; border-radius: 12px; padding: 2rem; text-align: center; box-shadow: var(--shadow); }
@@ -18,10 +19,11 @@
 
   <div class="content">
   <div class="page-head">
-    <h1 class="page-title" id="pageTitle">AutoUpdateTest<span class="page-subtitle">2秒後の自動画面遷移</span></h1>
+    <h1 class="page-title" id="pageTitle">AutoUpdateTest<span class="page-subtitle">数秒後の自動画面遷移</span></h1>
   </div>
 
-  <p class="page-explain">このページは開くと2秒後にホーム画面に遷移します。</p>
+  <p class="page-explain">このページは開くと数秒後にホーム画面に遷移します。<br>
+  遷移までの時間は2〜5秒のランダムです。</p>
 
   <main>
     <div class="card">
@@ -31,10 +33,11 @@
   </main>
 
   <script>
-    // ページ読み込み後2秒でホーム画面へ遷移
+    // 遷移までの時間（2〜5秒）はランダムです。遷移先はホーム画面固定です
+    const waitMs = Practice.int(2000, 5000);
     setTimeout(() => {
       window.location.href = "index.html";
-    }, 2000);
+    }, waitMs);
   </script>
   </div>
 </div>

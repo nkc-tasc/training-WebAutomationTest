@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ユーザー一覧（固定値）</title>
+  <title>ユーザー一覧</title>
   <link rel="stylesheet" href="assets/common.css">
+  <script src="assets/practice.js"></script>
   <style>
     .container { max-width: 960px; margin: 0; padding: 20px; background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
@@ -28,33 +29,17 @@
     <h1 class="page-title" id="pageTitle">TableButtonSelect<span class="page-subtitle">条件に合う行のボタンを選択</span></h1>
   </div>
 
-  <p class="page-explain">指示に表示された「所属部署」と「所在地」に一致する行の「選択」ボタンを押してください。「リロード」で指示が変わります。</p>
+  <p class="page-explain">指示に表示された「所属部署」と「所在地」に一致する行の「選択」ボタンを押してください。「リロード」で指示が変わります。<br>
+    行の並び順とIDは、ページを開くたびに変わります。</p>
 
   <div class="container">
     <div class="instruction" id="instruction"></div>
     <button onclick="resetInstruction()">リロード</button>
     <table>
       <thead>
-        <tr>
-          <th>ID</th>
-          <th>ユーザー名</th>
-          <th>所属部署</th>
-          <th>所在地</th>
-          <th>ボタン</th>
-        </tr>
+        <tr id="tableHead"></tr>
       </thead>
-      <tbody id="tableBody">
-        <tr><td>12345678</td><td>ユーザー1</td><td>商品部</td><td>北海道</td><td><button onclick="showId('12345678')">選択</button></td></tr>
-        <tr><td>23456789</td><td>ユーザー2</td><td>開発部</td><td>北海道</td><td><button onclick="showId('23456789')">選択</button></td></tr>
-        <tr><td>34567890</td><td>ユーザー3</td><td>営業部</td><td>北海道</td><td><button onclick="showId('34567890')">選択</button></td></tr>
-        <tr><td>45678901</td><td>ユーザー4</td><td>技術部</td><td>北海道</td><td><button onclick="showId('45678901')">選択</button></td></tr>
-        <tr><td>56789012</td><td>ユーザー5</td><td>商品部</td><td>東京都</td><td><button onclick="showId('56789012')">選択</button></td></tr>
-        <tr><td>67890123</td><td>ユーザー6</td><td>開発部</td><td>東京都</td><td><button onclick="showId('67890123')">選択</button></td></tr>
-        <tr><td>78901234</td><td>ユーザー7</td><td>営業部</td><td>東京都</td><td><button onclick="showId('78901234')">選択</button></td></tr>
-        <tr><td>89012345</td><td>ユーザー8</td><td>技術部</td><td>東京都</td><td><button onclick="showId('89012345')">選択</button></td></tr>
-        <tr><td>90123456</td><td>ユーザー9</td><td>商品部</td><td>沖縄県</td><td><button onclick="showId('90123456')">選択</button></td></tr>
-        <tr><td>01234567</td><td>ユーザー10</td><td>開発部</td><td>沖縄県</td><td><button onclick="showId('01234567')">選択</button></td></tr>
-      </tbody>
+      <tbody id="tableBody"></tbody>
     </table>
     <div class="result">
       <label for="resultBox">選択されたID</label>
@@ -64,31 +49,64 @@
   </div>
 
 <script>
+// 元になるデータ（並び順とIDは毎回変わる）
+const BASE_ROWS = [
+  { id: "12345678", name: "ユーザー1",  dept: "商品部", loc: "北海道" },
+  { id: "23456789", name: "ユーザー2",  dept: "開発部", loc: "北海道" },
+  { id: "34567890", name: "ユーザー3",  dept: "営業部", loc: "北海道" },
+  { id: "45678901", name: "ユーザー4",  dept: "技術部", loc: "北海道" },
+  { id: "56789012", name: "ユーザー5",  dept: "商品部", loc: "東京都" },
+  { id: "67890123", name: "ユーザー6",  dept: "開発部", loc: "東京都" },
+  { id: "78901234", name: "ユーザー7",  dept: "営業部", loc: "東京都" },
+  { id: "89012345", name: "ユーザー8",  dept: "技術部", loc: "東京都" },
+  { id: "90123456", name: "ユーザー9",  dept: "商品部", loc: "沖縄県" },
+  { id: "01234567", name: "ユーザー10", dept: "開発部", loc: "沖縄県" },
+];
+const COLUMNS = { id: "ID", name: "ユーザー名", dept: "所属部署", loc: "所在地" };
+
+const usedIds = new Set();
+function newId() {
+  let id;
+  do { id = String(Practice.int(0, 99999999)).padStart(8, "0"); } while (usedIds.has(id));
+  usedIds.add(id);
+  return id;
+}
+
+const ROWS = Practice.shuffle(BASE_ROWS.map(r => ({ ...r, id: newId() })));
+const COL_ORDER = ["id", "name", "dept", "loc"];
+
+// 指示に使えるのは「所属部署＋所在地」の組み合わせが1行しかない行だけ
+const comboKey = r => r.dept + "|" + r.loc;
+const comboCount = {};
+ROWS.forEach(r => { comboCount[comboKey(r)] = (comboCount[comboKey(r)] || 0) + 1; });
+const CANDIDATES = ROWS.filter(r => comboCount[comboKey(r)] === 1);
+
+function renderTable() {
+  document.getElementById('tableHead').innerHTML =
+    COL_ORDER.map(c => `<th>${COLUMNS[c]}</th>`).join("") + "<th>ボタン</th>";
+  document.getElementById('tableBody').innerHTML = ROWS.map(r =>
+    `<tr>${COL_ORDER.map(c => `<td>${r[c]}</td>`).join("")}<td><button onclick="showId('${r.id}')">選択</button></td></tr>`
+  ).join("");
+}
+
 let targetId = null;
 
 function showId(id) {
   document.getElementById('resultBox').value = id;
-  const judge = document.getElementById('judgeResult');
-  if (id === targetId) {
-    judge.textContent = '正解！';
-    judge.style.color = 'green';
-  } else {
-    judge.textContent = '不正解';
-    judge.style.color = 'red';
-  }
+  Practice.judge('judgeResult', id === targetId);
 }
 
 function resetInstruction() {
-  const rows = document.querySelectorAll('#tableBody tr');
-  const randomRow = rows[Math.floor(Math.random() * rows.length)];
-  const dept = randomRow.cells[2].textContent;
-  const loc = randomRow.cells[3].textContent;
-  targetId = randomRow.cells[0].textContent;
-  document.getElementById('instruction').textContent = `所属部署：${dept}\n所在地：${loc}\nのボタンを選んでください`;
-  document.getElementById('judgeResult').textContent = '';
+  const target = Practice.pick(CANDIDATES);
+  targetId = target.id;
+  document.getElementById('instruction').textContent = `所属部署：${target.dept}\n所在地：${target.loc}\nのボタンを選んでください`;
+  Practice.judge('judgeResult', null);
 }
 
-document.addEventListener('DOMContentLoaded', resetInstruction);
+document.addEventListener('DOMContentLoaded', () => {
+  renderTable();
+  resetInstruction();
+});
 </script>
   </div>
 </div>

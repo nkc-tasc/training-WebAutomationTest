@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>読み込みプログレス表示テスト</title>
   <link rel="stylesheet" href="assets/common.css">
+  <script src="assets/practice.js"></script>
   <style>
     main { max-width: 600px; margin: 0; padding: 0; }
     .card { background: #fff; border-radius: 12px; padding: 2rem; text-align: center; box-shadow: var(--shadow); }
@@ -38,7 +39,8 @@
     <h1 class="page-title" id="pageTitle">ProgressTest<span class="page-subtitle">読み込み完了までの待機</span></h1>
   </div>
 
-  <p class="page-explain">段階的な読み込みをシミュレートするページです。<br>最初にプログレスが表示され、5秒後に完了メッセージに切り替わります（プログレスのDOMは削除されます）。</p>
+  <p class="page-explain">段階的な読み込みをシミュレートするページです。<br>最初にプログレスが表示され、しばらくすると完了メッセージに切り替わります（プログレスのDOMは削除されます）。<br>
+  完了までの時間は2〜8秒のランダムです。</p>
 
   <main>
     <div class="card">
@@ -47,7 +49,7 @@
       <!-- 読み込み中エリア -->
       <div id="loadingArea" class="progress-wrapper">
         <div class="spinner"></div>
-        <div>読み込み中です...</div>
+        <div id="loadingText">読み込み中です...</div>
       </div>
 
       <!-- 読み込み完了エリア（最初は非表示） -->
@@ -58,15 +60,19 @@
   </main>
 
   <script>
+    // 完了までの時間（2〜8秒）はランダムです
+    const waitMs = Practice.int(2000, 8000);
+
     window.addEventListener("load", () => {
       const loading = document.getElementById("loadingArea");
       const complete = document.getElementById("completeArea");
 
-      // 5秒後にプログレスDOMを完全削除して完了メッセージを表示
+
+      // 完了時にプログレスDOMを完全削除して完了メッセージを表示
       setTimeout(() => {
         loading.remove();
         complete.classList.remove("hidden");
-      }, 5000);
+      }, waitMs);
     });
   </script>
   </div>

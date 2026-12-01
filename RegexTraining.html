@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Regex Training</title>
   <link rel="stylesheet" href="assets/common.css">
+  <script src="assets/practice.js"></script>
   <style>
     .regex-container {
       display: flex;
@@ -93,35 +94,23 @@
 
   <script>
     const ALNUM_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    const DIGITS = '0123456789';
 
-    // 数字8桁を生成（ゼロ埋め）
-    function generateNumericId() {
-      return String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
-    }
-
-    // 指定桁数の英数字を生成
-    function generateAlnum(length) {
+    // 指定した文字で指定桁数の文字列を生成
+    function generateFrom(chars, length) {
       let s = '';
-      for (let i = 0; i < length; i++) s += ALNUM_CHARS[Math.floor(Math.random() * ALNUM_CHARS.length)];
+      for (let i = 0; i < length; i++) s += chars[Math.floor(Practice.random() * chars.length)];
       return s;
     }
+    const generateAlnum = (length) => generateFrom(ALNUM_CHARS, length);
 
+    // 数字8桁を生成（ゼロ埋め）
+    const generateNumericId = () => generateFrom(DIGITS, 8);
     // 英数字8桁を生成
-    function generateAlnumId() {
-      return generateAlnum(8);
-    }
-
+    const generateAlnumId = () => generateAlnum(8);
     // 英数字8〜10桁を生成
-    function generateAlnumVarId() {
-      return generateAlnum(Math.floor(Math.random() * 3) + 8);
-    }
+    const generateAlnumVarId = () => generateAlnum(Practice.int(8, 10));
 
-    // 現在表示中の値を取り出す
-    function getCurrentValue(displayId) {
-      const text = document.getElementById(displayId).innerText;
-      const m = text.match(/受注番号は(.+?)です。/);
-      return m ? m[1] : '';
-    }
 
     const BLOCKS = [
       { input: 'input-numeric',   display: 'display-numeric',   result: 'result-numeric',   btn: 'btn-check-numeric',   gen: generateNumericId },
@@ -133,36 +122,40 @@
       const el = document.getElementById(resultId);
       el.textContent = '';
       el.classList.remove('ok', 'ng');
+      el.removeAttribute('data-result');
     }
 
     // 文の更新
     function renderNewValues() {
       BLOCKS.forEach(b => {
-        document.getElementById(b.display).innerText = `受注番号は${b.gen()}です。`;
+        b.answer = b.gen();
+        document.getElementById(b.display).innerText = `受注番号は${b.answer}です。`;
         document.getElementById(b.input).value = '';
         resetResult(b.result);
       });
     }
 
     // 判定処理
-    function judge(inputId, displayId, resultId) {
+    function judge(inputId, answer, resultId) {
       const inputVal = document.getElementById(inputId).value.trim();
-      const answer = getCurrentValue(displayId);
       const resultEl = document.getElementById(resultId);
       resultEl.classList.remove('ok', 'ng');
 
       if (inputVal === '') {
         resultEl.textContent = '入力してください';
         resultEl.classList.add('ng');
+        resultEl.setAttribute('data-result', 'ng');
         return;
       }
 
       if (inputVal === answer) {
         resultEl.textContent = '正解';
         resultEl.classList.add('ok');
+        resultEl.setAttribute('data-result', 'ok');
       } else {
         resultEl.textContent = '不正解';
         resultEl.classList.add('ng');
+        resultEl.setAttribute('data-result', 'ng');
       }
     }
 
@@ -171,7 +164,7 @@
       document.getElementById('btn-refresh').addEventListener('click', renderNewValues);
 
       BLOCKS.forEach(b => {
-        const run = () => judge(b.input, b.display, b.result);
+        const run = () => judge(b.input, b.answer, b.result);
         document.getElementById(b.btn).addEventListener('click', run);
         // Enterキー対応
         document.getElementById(b.input).addEventListener('keydown', (e) => {

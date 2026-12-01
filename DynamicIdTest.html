@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>毎回変わるIDへの対応</title>
+  <link rel="stylesheet" href="assets/common.css">
+  <script src="assets/practice.js"></script>
+  <style>
+    .form-grid { display: grid; grid-template-columns: 110px minmax(0, 320px); gap: 10px 12px; align-items: center; }
+    .form-grid input[type="text"], .form-grid select { width: 100%; box-sizing: border-box; }
+    .btn-row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    .item-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .item-list > div { border: 1px solid #e0e3ea; border-radius: 8px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .item-list button { padding: 4px 12px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <script src="assets/site.js"></script>
+
+  <div class="content">
+  <div class="page-head">
+    <h1 class="page-title" id="pageTitle">DynamicIdTest<span class="page-subtitle">毎回変わるIDへの対応</span></h1>
+  </div>
+
+  <p class="page-explain">
+    入力欄やボタンの id・class が、開くたびに変わります。<br>
+    id に頼らず、ラベル・表示テキスト・役割（ロール）などで要素を特定してください。
+  </p>
+
+  <section class="task">
+    <h2 class="task-title">課題１：フォームに入力して保存する</h2>
+    <p class="task-instruction" id="formInstruction"></p>
+    <div id="formArea"></div>
+    <div class="judge" id="formJudge" aria-live="polite" data-testid="form-judge"></div>
+  </section>
+
+  <section class="task">
+    <h2 class="task-title">課題２：指定された項目の「編集」を押す</h2>
+    <p class="task-instruction" id="listInstruction"></p>
+    <div class="item-list" id="listArea"></div>
+    <div class="judge" id="listJudge" aria-live="polite" data-testid="list-judge"></div>
+  </section>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // 毎回変わるid・class（引数は読みやすさのための目印で、実際の値には使われない）
+  const idOf = () => `${Practice.randomToken(1)}-${Practice.randomToken(6)}`;
+  const clsOf = () => `c-${Practice.randomToken(5)}`;
+
+  // ---------- 課題１：フォーム ----------
+  const NAMES = ["山田 太郎", "佐藤 花子", "鈴木 一郎", "高橋 美咲", "田中 健太"];
+  const DEPTS = ["営業部", "開発部", "総務部", "人事部", "経理部"];
+  const answer = { name: Practice.pick(NAMES), dept: Practice.pick(DEPTS) };
+  $("formInstruction").textContent =
+    `氏名に「${answer.name}」、部署に「${answer.dept}」を設定して「保存」を押してください。`;
+
+  const ids = { name: idOf("name"), dept: idOf("dept") };
+  const label = (key, text) => `<label for="${ids[key]}" class="${clsOf("form-label")}">${text}</label>`;
+
+  const BUTTONS = [
+    { key: "save", text: "保存" },
+    { key: "cancel", text: "キャンセル", cls: "secondary" },
+    { key: "delete", text: "削除", cls: "secondary" },
+  ];
+  const buttonOrder = BUTTONS;
+
+  $("formArea").innerHTML = `
+    <div class="form-grid ${clsOf("user-form")}" id="${idOf("userForm")}">
+      ${label("name", "氏名")}
+      <input type="text" id="${ids.name}" name="${idOf("name")}" class="${clsOf("form-input")}" autocomplete="off">
+      ${label("dept", "部署")}
+      <select id="${ids.dept}" name="${idOf("dept")}" class="${clsOf("form-select")}">
+        <option value="">選択してください</option>
+        ${DEPTS.map((d) => `<option value="${idOf("opt")}">${d}</option>`).join("")}
+      </select>
+    </div>
+    <div class="btn-row">
+      ${buttonOrder.map((b) => `<button type="button" id="${idOf(b.key + "Btn")}" class="${b.cls || ""} ${clsOf("btn-" + b.key)}">${b.text}</button>`).join("")}
+    </div>`;
+
+  $("formArea").querySelectorAll(".btn-row button").forEach((btn, i) => {
+    btn.addEventListener("click", () => onFormButton(buttonOrder[i]));
+  });
+
+  function onFormButton(b) {
+    if (b.key !== "save") return Practice.judge("formJudge", false, `不正解（「${b.text}」が押されました）`);
+    const name = $(ids.name).value.trim();
+    const sel = $(ids.dept);
+    const dept = sel.selectedIndex > 0 ? sel.options[sel.selectedIndex].text : "";
+    const ok = name === answer.name && dept === answer.dept;
+    Practice.judge("formJudge", ok, ok ? "正解！" : `不正解（氏名：${name || "未入力"}／部署：${dept || "未選択"}）`);
+  }
+
+  // ---------- 課題２：一覧 ----------
+  const ITEMS = ["請求書A", "請求書B", "見積書A", "見積書B", "納品書A", "納品書B", "契約書A", "契約書B"];
+  const items = Practice.shuffle(ITEMS);
+  const target = Practice.pick(items);
+  $("listInstruction").textContent = `「${target}」の「編集」ボタンを押してください。`;
+  $("listArea").innerHTML = items.map((name) => `
+    <div id="${idOf("item-" + ITEMS.indexOf(name))}" class="${clsOf("item")}">
+      <span class="${clsOf("item-name")}">${esc(name)}</span>
+      <button type="button" id="${idOf("edit-" + ITEMS.indexOf(name))}" class="${clsOf("edit")}">編集</button>
+    </div>`).join("");
+  // 項目名は属性に持たせず、JS側で対応付ける（属性で特定できないようにするため）
+  $("listArea").querySelectorAll("button").forEach((btn, i) => {
+    const name = items[i];
+    btn.addEventListener("click", () => {
+      Practice.judge("listJudge", name === target, name === target ? "正解！" : `不正解（「${name}」の編集が押されました）`);
+    });
+  });
+</script>
+  </div>
+</div>
+</body>
+</html>

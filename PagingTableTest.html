@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ページ送りのある一覧</title>
+  <link rel="stylesheet" href="assets/common.css">
+  <script src="assets/practice.js"></script>
+  <style>
+    table.orders { width: 100%; border-collapse: collapse; margin-top: 12px; background: #fff; }
+    table.orders th, table.orders td { border: 1px solid #ddd; padding: 7px 10px; font-size: 14px; text-align: left; }
+    table.orders th { background: #fafafa; }
+    table.orders td.num { text-align: right; }
+    table.orders td:last-child { width: 80px; text-align: center; }
+    table.orders button { padding: 3px 12px; font-size: 13px; }
+    .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 12px; }
+    .pager button { padding: 4px 10px; min-width: 36px; }
+    .pager button[aria-current="page"] { background: #fff; color: var(--primary); border: 2px solid var(--primary); font-weight: bold; }
+    .pager-info { margin-left: 12px; color: var(--muted); font-size: 13px; }
+    .tasks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .tasks > div { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+    @media (max-width: 800px) { .tasks { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <script src="assets/site.js"></script>
+
+  <div class="content">
+  <div class="page-head">
+    <h1 class="page-title" id="pageTitle">PagingTableTest<span class="page-subtitle">ページ送りのある一覧</span></h1>
+  </div>
+
+  <p class="page-explain">
+    1ページ10件の受注一覧です。目的の行がどのページにあるかは毎回変わります。ページを進めながら探してください。
+  </p>
+
+  <section class="task">
+    <div class="tasks">
+      <div>
+        <h2 class="task-title">課題１：指定の行の「詳細」を押す</h2>
+        <p class="task-instruction" id="task1Instruction"></p>
+        <div class="judge" id="task1Judge" aria-live="polite" data-testid="task1-judge"></div>
+      </div>
+      <div>
+        <h2 class="task-title">課題２：全ページの件数を数える</h2>
+        <p class="task-instruction">ステータスが「キャンセル」の受注は全部で何件ありますか？</p>
+        <div class="task-row">
+          <label for="task2Input">件数</label>
+          <input type="text" id="task2Input" inputmode="numeric" autocomplete="off" style="width:100px;" data-testid="task2-input">
+          <button type="button" id="task2Answer" data-testid="task2-answer">判定する</button>
+        </div>
+        <div class="judge" id="task2Judge" aria-live="polite" data-testid="task2-judge"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="task">
+    <table class="orders" aria-label="受注一覧" data-testid="orders-table">
+      <thead>
+        <tr><th>受注番号</th><th>顧客名</th><th>商品</th><th>金額</th><th>ステータス</th><th>操作</th></tr>
+      </thead>
+      <tbody id="ordersBody"></tbody>
+    </table>
+    <nav class="pager" id="pager" aria-label="ページ送り" data-testid="pager"></nav>
+  </section>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const PAGE_SIZE = 10;
+  const TOTAL = 100;
+
+  // ---------- データ生成 ----------
+  const CUSTOMERS = ["青木商事", "井上工業", "上田物産", "江藤商店", "大野製作所", "加藤電機", "木村食品", "工藤建設"];
+  const PRODUCTS = ["ノートPC", "モニター", "キーボード", "マウス", "プリンター", "ルーター", "タブレット"];
+  const STATUSES = ["受付", "発送済", "完了", "キャンセル"];
+  const used = new Set();
+  const ORDERS = Array.from({ length: TOTAL }, () => {
+    let no;
+    do { no = "ORD-" + String(Practice.int(0, 999999)).padStart(6, "0"); } while (used.has(no));
+    used.add(no);
+    return {
+      no,
+      customer: Practice.pick(CUSTOMERS),
+      product: Practice.pick(PRODUCTS),
+      price: Practice.int(10, 3000) * 100,
+      status: Practice.random() < 0.15 ? "キャンセル" : Practice.pick(STATUSES.slice(0, 3)),
+    };
+  });
+  const PAGES = Math.ceil(TOTAL / PAGE_SIZE);
+
+  // 課題１の対象は2ページ目以降から選ぶ
+  const target = Practice.pick(ORDERS.slice(PAGE_SIZE));
+  $("task1Instruction").textContent = `受注番号「${target.no}」の行の「詳細」ボタンを押してください。`;
+  const cancelCount = ORDERS.filter((o) => o.status === "キャンセル").length;
+
+  // ---------- 表示 ----------
+  let current = 1;
+
+  function renderRows(page) {
+    const rows = ORDERS.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    $("ordersBody").innerHTML = rows.map((o) => `
+      <tr>
+        <td>${o.no}</td>
+        <td>${o.customer}</td>
+        <td>${o.product}</td>
+        <td class="num">${o.price.toLocaleString("ja-JP")}円</td>
+        <td>${o.status}</td>
+        <td><button type="button" data-testid="detail-button">詳細</button></td>
+      </tr>`).join("");
+    $("ordersBody").querySelectorAll("button").forEach((btn, i) => {
+      const o = rows[i];
+      btn.addEventListener("click", () => {
+        Practice.judge("task1Judge", o === target, o === target ? "正解！" : `不正解（${o.no} の詳細が押されました）`);
+      });
+    });
+  }
+
+  const pageNumbers = () => Array.from({ length: PAGES }, (_, i) => i + 1);
+
+  function renderPager(disabled) {
+    const nums = pageNumbers();
+    let html = `<button type="button" class="secondary" data-page="${current - 1}" aria-label="前のページ" data-testid="pager-prev"${current === 1 || disabled ? " disabled" : ""}>前へ</button>`;
+    nums.forEach((p, i) => {
+      html += p === current
+        ? `<button type="button" aria-current="page" data-page="${p}" data-testid="pager-page"${disabled ? " disabled" : ""}>${p}</button>`
+        : `<button type="button" class="secondary" data-page="${p}" data-testid="pager-page"${disabled ? " disabled" : ""}>${p}</button>`;
+    });
+    html += `<button type="button" class="secondary" data-page="${current + 1}" aria-label="次のページ" data-testid="pager-next"${current === PAGES || disabled ? " disabled" : ""}>次へ</button>`;
+    const from = (current - 1) * PAGE_SIZE + 1;
+    const to = Math.min(current * PAGE_SIZE, TOTAL);
+    html += `<span class="pager-info" id="pagerInfo" data-testid="pager-info">全${TOTAL}件中 ${from}〜${to}件を表示（${current} / ${PAGES}ページ）</span>`;
+    $("pager").innerHTML = html;
+  }
+
+  function goTo(page) {
+    if (page < 1 || page > PAGES || page === current) return;
+    current = page;
+    renderRows(current);
+    renderPager(false);
+  }
+
+  $("pager").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-page]");
+    if (btn && !btn.disabled) goTo(Number(btn.getAttribute("data-page")));
+  });
+
+  $("task2Answer").addEventListener("click", () => {
+    const v = $("task2Input").value.trim();
+    Practice.judge("task2Judge", v === String(cancelCount));
+  });
+
+  renderRows(1);
+  renderPager(false);
+</script>
+  </div>
+</div>
+</body>
+</html>

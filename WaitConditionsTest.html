@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>待機条件の使い分け</title>
+  <link rel="stylesheet" href="assets/common.css">
+  <script src="assets/practice.js"></script>
+  <style>
+    .status { display: inline-block; padding: 4px 12px; border-radius: 999px; background: #f0f2f7; font-weight: bold; }
+    .loading-box { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; background: #fff7d6; border-radius: 6px; }
+    .spinner { width: 16px; height: 16px; border-radius: 50%; border: 3px solid #ddd; border-top-color: var(--primary); animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .counter { font-size: 28px; font-weight: bold; min-width: 3em; display: inline-block; }
+    .slot { min-height: 40px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .task input[type="text"] { width: 180px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <script src="assets/site.js"></script>
+
+  <div class="content">
+  <div class="page-head">
+    <h1 class="page-title" id="pageTitle">WaitConditionsTest<span class="page-subtitle">待機条件の使い分け</span></h1>
+  </div>
+
+  <p class="page-explain">
+    5つの課題で「何を待つか」を練習します。各課題の「開始」を押すと処理が始まり、待ち時間はランダムです。<br>
+    固定の待ち時間（sleep）を使わず、それぞれの状態の変化を条件にして待機してください。<br>
+    待ち時間は2〜6秒のランダムです。
+  </p>
+
+  <!-- 課題１ -->
+  <section class="task" id="task1" data-testid="task-appear">
+    <h2 class="task-title">課題１：遅れて表示される要素を待つ</h2>
+    <p class="task-instruction">「開始」を押すと、しばらくしてから「確認」ボタンが表示されます。表示されたら押してください。</p>
+    <div class="task-row"><button type="button" id="task1Start" data-testid="task1-start">開始</button></div>
+    <div class="slot" id="task1Slot"></div>
+    <div class="judge" id="task1Judge" aria-live="polite" data-testid="task1-judge"></div>
+  </section>
+
+  <!-- 課題２ -->
+  <section class="task" id="task2" data-testid="task-disappear">
+    <h2 class="task-title">課題２：処理中の表示が消えるのを待つ</h2>
+    <p class="task-instruction">「開始」を押すと「処理中」が表示されます。消えてから「結果を確認」を押してください（処理中に押すと不正解）。</p>
+    <div class="task-row">
+      <button type="button" id="task2Start" data-testid="task2-start">開始</button>
+      <button type="button" id="task2Check" class="secondary" data-testid="task2-check">結果を確認</button>
+    </div>
+    <div class="slot" id="task2Slot"></div>
+    <div class="judge" id="task2Judge" aria-live="polite" data-testid="task2-judge"></div>
+  </section>
+
+  <!-- 課題３ -->
+  <section class="task" id="task3" data-testid="task-enabled">
+    <h2 class="task-title">課題３：ボタンが有効になるのを待つ</h2>
+    <p class="task-instruction">「開始」を押すと「送信」ボタンが無効になり、しばらくすると有効になります。有効になったら押してください。</p>
+    <div class="task-row">
+      <button type="button" id="task3Start" data-testid="task3-start">開始</button>
+      <button type="button" id="task3Submit" data-testid="task3-submit" disabled>送信</button>
+    </div>
+    <div class="judge" id="task3Judge" aria-live="polite" data-testid="task3-judge"></div>
+  </section>
+
+  <!-- 課題４ -->
+  <section class="task" id="task4" data-testid="task-text">
+    <h2 class="task-title">課題４：文字が変わるのを待つ</h2>
+    <p class="task-instruction">「開始」を押すと状態が「処理中」→「完了」と変わります。「完了」になったら表示される受付番号を入力してください。</p>
+    <div class="task-row">
+      <button type="button" id="task4Start" data-testid="task4-start">開始</button>
+      状態：<span class="status" id="task4Status" data-testid="task4-status">待機中</span>
+    </div>
+    <div class="slot" id="task4Info" data-testid="task4-info"></div>
+    <div class="task-row">
+      <label for="task4Input">受付番号</label>
+      <input type="text" id="task4Input" autocomplete="off" data-testid="task4-input">
+      <button type="button" id="task4Answer" data-testid="task4-answer">判定する</button>
+    </div>
+    <div class="judge" id="task4Judge" aria-live="polite" data-testid="task4-judge"></div>
+  </section>
+
+  <!-- 課題５ -->
+  <section class="task" id="task5" data-testid="task-stable">
+    <h2 class="task-title">課題５：値が変わらなくなるのを待つ</h2>
+    <p class="task-instruction">「開始」を押すと件数が増え続け、しばらくすると止まります。止まったあとの件数を入力してください（集計中に判定すると不正解）。</p>
+    <div class="task-row">
+      <button type="button" id="task5Start" data-testid="task5-start">開始</button>
+      件数：<span class="counter" id="task5Count" data-testid="task5-count">0</span>
+      <span id="task5State" data-testid="task5-state"></span>
+    </div>
+    <div class="task-row">
+      <label for="task5Input">最終件数</label>
+      <input type="text" id="task5Input" autocomplete="off" inputmode="numeric" data-testid="task5-input">
+      <button type="button" id="task5Answer" data-testid="task5-answer">判定する</button>
+    </div>
+    <div class="judge" id="task5Judge" aria-live="polite" data-testid="task5-judge"></div>
+  </section>
+
+<script>
+  // 待ち時間（2〜6秒）はランダム
+  const waitMs = () => Practice.int(2000, 6000);
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- 課題１：遅れて表示 ----------
+  $("task1Start").addEventListener("click", () => {
+    $("task1Slot").innerHTML = "";
+    Practice.judge("task1Judge", null);
+    setTimeout(() => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "task1Confirm";
+      btn.textContent = "確認";
+      btn.setAttribute("data-testid", "task1-confirm");
+      btn.addEventListener("click", () => Practice.judge("task1Judge", true));
+      $("task1Slot").appendChild(btn);
+    }, waitMs());
+  });
+
+  // ---------- 課題２：消えるのを待つ ----------
+  let task2Started = false;
+  $("task2Start").addEventListener("click", () => {
+    task2Started = true;
+    Practice.judge("task2Judge", null);
+    $("task2Slot").innerHTML =
+      '<div class="loading-box" id="task2Loading" data-testid="task2-loading"><span class="spinner"></span>処理中...</div>';
+    setTimeout(() => {
+      const el = $("task2Loading");
+      if (el) el.remove();
+    }, waitMs());
+  });
+  $("task2Check").addEventListener("click", () => {
+    if (!task2Started) return Practice.judge("task2Judge", false, "先に「開始」を押してください");
+    if ($("task2Loading")) return Practice.judge("task2Judge", false, "不正解（まだ処理中です）");
+    Practice.judge("task2Judge", true);
+  });
+
+  // ---------- 課題３：有効になるのを待つ ----------
+  $("task3Start").addEventListener("click", () => {
+    $("task3Submit").disabled = true;
+    Practice.judge("task3Judge", null);
+    setTimeout(() => { $("task3Submit").disabled = false; }, waitMs());
+  });
+  $("task3Submit").addEventListener("click", () => Practice.judge("task3Judge", true));
+
+  // ---------- 課題４：文字が変わるのを待つ ----------
+  let task4Answer = null;
+  let task4Done = false;
+  const sixDigits = () => String(Practice.int(100000, 999999));
+  $("task4Start").addEventListener("click", () => {
+    task4Answer = sixDigits();
+    task4Done = false;
+    Practice.judge("task4Judge", null);
+    $("task4Info").textContent = "";
+    $("task4Status").textContent = "処理中";
+    const total = waitMs();
+    setTimeout(() => {
+      task4Done = true;
+      $("task4Status").textContent = "完了";
+      $("task4Info").textContent = `受付番号：${task4Answer}`;
+    }, total);
+  });
+  $("task4Answer").addEventListener("click", () => {
+    const v = $("task4Input").value.trim();
+    if (!task4Answer) return Practice.judge("task4Judge", false, "先に「開始」を押してください");
+    if (!task4Done) return Practice.judge("task4Judge", false, "不正解（まだ完了していません）");
+    Practice.judge("task4Judge", v === task4Answer);
+  });
+
+  // ---------- 課題５：値が変わらなくなるのを待つ ----------
+  let task5Timer = null;
+  let task5Running = false;
+  let task5Started = false;
+  $("task5Start").addEventListener("click", () => {
+    clearTimeout(task5Timer);
+    let count = 0;
+    const endAt = Date.now() + waitMs();
+    task5Running = true;
+    task5Started = true;
+    Practice.judge("task5Judge", null);
+    $("task5Count").textContent = "0";
+    $("task5State").textContent = "集計中...";
+    const tick = () => {
+      if (Date.now() >= endAt) {
+        task5Running = false;
+        $("task5State").textContent = "集計完了";
+        return;
+      }
+      count += Practice.int(1, 7);
+      $("task5Count").textContent = String(count);
+      task5Timer = setTimeout(tick, Practice.int(150, 400));
+    };
+    tick();
+  });
+  $("task5Answer").addEventListener("click", () => {
+    if (!task5Started) return Practice.judge("task5Judge", false, "先に「開始」を押してください");
+    if (task5Running) return Practice.judge("task5Judge", false, "不正解（まだ集計中です）");
+    Practice.judge("task5Judge", $("task5Input").value.trim() === $("task5Count").textContent);
+  });
+</script>
+  </div>
+</div>
+</body>
+</html>

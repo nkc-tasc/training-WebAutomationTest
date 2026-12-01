@@ -9,6 +9,7 @@
     .page { max-width: 1100px; margin: 0; padding: 0; box-sizing: border-box; }
 
     .cards {
+      position: relative; /* 挿入位置の線を配置するため */
       display: flex;
       gap: 12px;
       justify-content: flex-start;
@@ -45,8 +46,45 @@
 
     /* ドラッグ中の見た目 */
     body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
-    .dragging { opacity: 0.5; }
+    .dragging { opacity: 0.35; }
     .drop-target { outline: 2px dashed rgba(39,60,117,0.6); outline-offset: 4px; }
+
+    /* ドラッグ中にマウスへ追従する影（テスト対象外：id・data属性なし） */
+    .drag-ghost {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 1000;
+      pointer-events: none;
+      box-sizing: border-box;
+      background: #fff;
+      border: 1px solid rgba(0,0,0,0.08);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 14px 30px rgba(0,0,0,0.22);
+      opacity: 0.95;
+    }
+    .drag-ghost .ghost-title {
+      font-weight: bold;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #eef3fc;
+      border: 1px solid rgba(0,0,0,0.08);
+      margin-bottom: 10px;
+    }
+    .drag-ghost .ghost-body { color: #666; font-size: 14px; line-height: 1.6; }
+
+    /* 挿入位置を示す縦線 */
+    .drop-indicator {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      margin-left: -2px;
+      border-radius: 2px;
+      background: #3f6fd1;
+      pointer-events: none;
+    }
 
     .status-bar {
       display: flex;
@@ -68,7 +106,6 @@
     .hint { margin-top: 14px; text-align: left; font-size: 12px; color: #777; line-height: 1.6; }
   </style>
 </head>
-
 <body>
 <div class="app">
   <aside class="sidebar" id="sidebar"></aside>
@@ -81,7 +118,8 @@
 
   <p class="page-explain">
     タイトル部分をドラッグ＆ドロップして、カードの順番を入れ替えられます。<br>
-    （ドラッグできるのは「タイトル」だけです。ドロップしたカードの位置へ移動します）
+    （ドラッグできるのは「タイトル」だけです。ドロップしたカードの位置へ移動します）<br>
+    ドラッグ中はカードがマウスに追従し、青い線で挿入位置を表示します。カードとカードのすき間で離しても、一番近いカードの位置に入ります。
   </p>
 
   <div class="page">
@@ -119,20 +157,27 @@
     const orderText = document.getElementById("orderText");
     const dragResult = document.getElementById("dragResult");
     const INITIAL_ORDER = ["1", "2", "3"];
+    const SNAP_MARGIN = 60; // カードの外側でも、この距離(px)以内なら最寄りのカードを対象にする
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    let draggedCard = null;
+    // ドラッグ中の状態 { card, offsetX, offsetY, ghost, indicator, target }
+    let drag = null;
 
     const getCards = () => Array.from(container.querySelectorAll(".card"));
     const titleOf = (card) => card.querySelector(".card-title").textContent;
 
-    // 指定座標にあるカードを取得
-    function cardAt(x, y) {
-      const el = document.elementFromPoint(x, y);
-      return el ? el.closest("#cards .card") : null;
-    }
-
-    function clearDropTargets() {
-      container.querySelectorAll(".drop-target").forEach(el => el.classList.remove("drop-target"));
+    // 座標から最も近いカードを取得（すき間で離しても最寄りのカードにする）
+    function cardNear(x, y) {
+      let best = null;
+      let bestDist = Infinity;
+      getCards().forEach((card) => {
+        const r = card.getBoundingClientRect();
+        const dx = Math.max(r.left - x, 0, x - r.right);
+        const dy = Math.max(r.top - y, 0, y - r.bottom);
+        const dist = Math.hypot(dx, dy);
+        if (dist < bestDist) { best = card; bestDist = dist; }
+      });
+      return bestDist <= SNAP_MARGIN ? best : null;
     }
 
     // 現在の並び順を画面と data-order 属性に反映
@@ -140,6 +185,17 @@
       const order = getCards().map(c => c.dataset.card).join(",");
       container.dataset.order = order;
       orderText.textContent = order;
+    }
+
+    // 移動したカードを一瞬ハイライトする
+    // ※カードの位置を動かすアニメーションは使いません。アニメーション中に自動テストが
+    //   座標を取得すると、別のカードを操作してしまうためです（位置は常に即座に確定）。
+    function flash(card) {
+      if (reduceMotion) return;
+      card.animate(
+        [{ boxShadow: "0 0 0 3px rgba(63,111,209,0.8)" }, { boxShadow: "0 0 0 3px rgba(63,111,209,0)" }],
+        { duration: 600, easing: "ease-out" }
+      );
     }
 
     // ドロップ先カードの位置へ移動（ドロップ座標に依存せず結果が一定）
@@ -154,15 +210,57 @@
       } else {
         container.insertBefore(card, target);
       }
+      flash(card);
       updateOrder();
       dragResult.textContent = `${titleOf(card)} を ${titleOf(target)} の位置へ移動しました`;
     }
 
+    // 影（ゴースト）を作成：テスト対象と紛らわしくないよう id・data属性・既存クラスは付けない
+    function createGhost(card) {
+      const r = card.getBoundingClientRect();
+      const ghost = document.createElement("div");
+      ghost.className = "drag-ghost";
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.style.width = r.width + "px";
+      const t = document.createElement("div");
+      t.className = "ghost-title";
+      t.textContent = titleOf(card);
+      const b = document.createElement("div");
+      b.className = "ghost-body";
+      b.textContent = card.querySelector(".card-body").textContent;
+      ghost.append(t, b);
+      document.body.appendChild(ghost);
+      return ghost;
+    }
+
+    // ドロップ先のハイライトと、挿入位置の線を更新
+    function showTarget(target) {
+      if (drag.target === target) return;
+      if (drag.target) drag.target.classList.remove("drop-target");
+      drag.target = target;
+      if (!target) {
+        drag.indicator.hidden = true;
+        return;
+      }
+      target.classList.add("drop-target");
+      const cards = getCards();
+      const after = cards.indexOf(drag.card) < cards.indexOf(target);
+      const gap = parseFloat(getComputedStyle(container).columnGap) || 0;
+      const x = after
+        ? target.offsetLeft + target.offsetWidth + gap / 2
+        : target.offsetLeft - gap / 2;
+      drag.indicator.style.left = x + "px";
+      drag.indicator.hidden = false;
+    }
+
     function endDrag() {
-      if (draggedCard) draggedCard.classList.remove("dragging");
+      if (!drag) return;
+      drag.card.classList.remove("dragging");
+      if (drag.target) drag.target.classList.remove("drop-target");
+      if (drag.ghost) drag.ghost.remove();
+      drag.indicator.remove();
       document.body.classList.remove("is-dragging");
-      clearDropTargets();
-      draggedCard = null;
+      drag = null;
     }
 
     // ドラッグ開始：タイトルの上でのみ
@@ -170,32 +268,42 @@
       const title = e.target.closest(".card-title");
       if (!title || e.button !== 0) return;
       e.preventDefault(); // テキスト選択を防止
-      draggedCard = title.closest(".card");
-      draggedCard.classList.add("dragging");
+      const card = title.closest(".card");
+      const r = card.getBoundingClientRect();
+      const indicator = document.createElement("div");
+      indicator.className = "drop-indicator";
+      indicator.setAttribute("aria-hidden", "true");
+      indicator.hidden = true;
+      container.appendChild(indicator);
+      drag = { card, offsetX: e.clientX - r.left, offsetY: e.clientY - r.top, ghost: null, indicator, target: null };
+      card.classList.add("dragging");
       document.body.classList.add("is-dragging");
     });
 
-    // ドラッグ中：ドロップ先候補をハイライト
+    // ドラッグ中：影をマウスに追従させ、ドロップ先を表示
     document.addEventListener("pointermove", (e) => {
-      if (!draggedCard) return;
-      const over = cardAt(e.clientX, e.clientY);
-      clearDropTargets();
-      if (over && over !== draggedCard) over.classList.add("drop-target");
+      if (!drag) return;
+      if (!drag.ghost) drag.ghost = createGhost(drag.card);
+      drag.ghost.style.transform =
+        `translate(${e.clientX - drag.offsetX}px, ${e.clientY - drag.offsetY}px) rotate(1.5deg)`;
+      const over = cardNear(e.clientX, e.clientY);
+      showTarget(over && over !== drag.card ? over : null);
     });
 
     // ドロップ
     document.addEventListener("pointerup", (e) => {
-      if (!draggedCard) return;
-      const target = cardAt(e.clientX, e.clientY);
-      if (target && target !== draggedCard) moveCard(draggedCard, target);
+      if (!drag) return;
+      const target = cardNear(e.clientX, e.clientY);
+      const card = drag.card;
       endDrag();
+      if (target && target !== card) moveCard(card, target);
     });
 
     document.addEventListener("pointercancel", endDrag);
 
     // 並びをリセット
     document.getElementById("resetOrderBtn").addEventListener("click", () => {
-      INITIAL_ORDER.forEach(no => container.appendChild(document.getElementById("card-" + no)));
+      INITIAL_ORDER.forEach(no => container.insertBefore(document.getElementById("card-" + no), null));
       updateOrder();
       dragResult.textContent = "";
     });

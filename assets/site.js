@@ -11,14 +11,16 @@ const SITE_CATEGORIES = [
       { file: "TableButtonSelect.html", name: "TableButtonSelect", desc: "条件に合う行のボタンを選択" },
       { file: "SuggestTest.html", name: "SuggestTest", desc: "サジェスト候補からの選択" },
       { file: "DragDropTitleTest.html", name: "DragDropTitleTest", desc: "ドラッグ＆ドロップで並べ替え" },
+      { file: "MouseKeyboardTest.html", name: "MouseKeyboardTest", desc: "ダブルクリック・右クリック・ホバー・ショートカット" },
     ],
   },
   {
     name: "待機・遷移",
     color: "#e08a2e",
     pages: [
-      { file: "AutoUpdateTest.html", name: "AutoUpdateTest", desc: "2秒後の自動画面遷移" },
+      { file: "AutoUpdateTest.html", name: "AutoUpdateTest", desc: "数秒後の自動画面遷移" },
       { file: "ProgressTest.html", name: "ProgressTest", desc: "読み込み完了までの待機" },
+      { file: "WaitConditionsTest.html", name: "WaitConditionsTest", desc: "待機条件の使い分け（表示・消滅・有効化など）" },
     ],
   },
   {
@@ -36,6 +38,16 @@ const SITE_CATEGORIES = [
       { file: "RegexTraining.html", name: "RegexTraining", desc: "正規表現で受注番号を抽出" },
       { file: "FlatDomTableTest.html", name: "FlatDomTableTest", desc: "フラットDOMのテーブル操作" },
       { file: "DeepTableTest.html", name: "DeepTableTest", desc: "深い階層のテーブルから要素を特定" },
+      { file: "VisibilityTest.html", name: "VisibilityTest", desc: "存在と表示のちがい（非表示・画面外・オーバーレイ）" },
+      { file: "DynamicIdTest.html", name: "DynamicIdTest", desc: "毎回変わるIDに頼らない要素の特定" },
+    ],
+  },
+  {
+    name: "一覧・データ検証",
+    color: "#1f9bb4",
+    pages: [
+      { file: "PagingTableTest.html", name: "PagingTableTest", desc: "ページ送りのある一覧から探す・数える" },
+      { file: "SortFilterTest.html", name: "SortFilterTest", desc: "並べ替え・絞り込み結果の検証" },
     ],
   },
   {

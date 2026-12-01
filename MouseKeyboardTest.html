@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>マウスとキーボードの操作</title>
+  <link rel="stylesheet" href="assets/common.css">
+  <script src="assets/practice.js"></script>
+  <style>
+    /* 課題１：ダブルクリックで編集 */
+    .editable { display: inline-block; min-width: 160px; padding: 6px 10px; border: 1px dashed #bbb; border-radius: 6px; cursor: text; background: #fafafa; }
+    .editable input { width: 160px; }
+
+    /* 課題２：右クリックメニュー */
+    .files { display: flex; gap: 10px; flex-wrap: wrap; }
+    .file { width: 120px; padding: 14px 8px; text-align: center; border: 1px solid #e0e3ea; border-radius: 8px; background: #fff; user-select: none; }
+    .file.is-active { outline: 2px solid var(--primary); }
+    .context-menu { position: fixed; z-index: 100; min-width: 160px; background: #fff; border: 1px solid #ccd; border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,0.15); padding: 4px 0; }
+    .context-menu button { display: block; width: 100%; text-align: left; background: none; color: var(--text); border-radius: 0; padding: 6px 14px; }
+    .context-menu button:hover, .context-menu button:focus { background: #eef1f8; }
+
+    /* 課題３：ホバーメニュー */
+    .menubar { display: flex; gap: 4px; padding: 0; margin: 0; list-style: none; }
+    .menubar > li { position: relative; }
+    .menubar > li > button { background: #f0f2f7; color: var(--text); }
+    .submenu { display: none; position: absolute; top: 100%; left: 0; z-index: 10; min-width: 170px; margin: 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid #ccd; border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,0.12); }
+    .menubar > li:hover > .submenu, .menubar > li:focus-within > .submenu { display: block; }
+    .submenu button { display: block; width: 100%; text-align: left; background: none; color: var(--text); border-radius: 0; padding: 6px 14px; }
+    .submenu button:hover, .submenu button:focus { background: #eef1f8; }
+
+    /* 課題４：ツールチップ */
+    .info-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: bold; cursor: help; }
+    .tooltip { position: absolute; z-index: 50; padding: 6px 10px; background: #2f3640; color: #fff; border-radius: 6px; font-size: 13px; white-space: nowrap; }
+
+    /* 課題５：キーボード */
+    #editor { width: 100%; max-width: 560px; height: 90px; display: block; }
+    .save-state { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    kbd { padding: 1px 6px; border: 1px solid #ccc; border-bottom-width: 2px; border-radius: 4px; background: #fafafa; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <script src="assets/site.js"></script>
+
+  <div class="content">
+  <div class="page-head">
+    <h1 class="page-title" id="pageTitle">MouseKeyboardTest<span class="page-subtitle">クリック以外のマウス・キーボード操作</span></h1>
+  </div>
+
+  <p class="page-explain">
+    ダブルクリック、右クリック、マウスを乗せる（ホバー）、キーボードショートカットなど、通常のクリック以外の操作を練習します。
+  </p>
+
+  <!-- 課題１ -->
+  <section class="task">
+    <h2 class="task-title">課題１：ダブルクリックで編集する</h2>
+    <p class="task-instruction" id="task1Instruction"></p>
+    <div class="task-row">担当者：<span class="editable" id="assignee" title="ダブルクリックで編集" data-testid="assignee"></span></div>
+    <div class="judge" id="task1Judge" aria-live="polite" data-testid="task1-judge"></div>
+  </section>
+
+  <!-- 課題２ -->
+  <section class="task">
+    <h2 class="task-title">課題２：右クリックメニューから選ぶ</h2>
+    <p class="task-instruction" id="task2Instruction"></p>
+    <div class="files" id="files"></div>
+    <div class="judge" id="task2Judge" aria-live="polite" data-testid="task2-judge"></div>
+  </section>
+
+  <!-- 課題３ -->
+  <section class="task">
+    <h2 class="task-title">課題３：ホバーで開くメニューから選ぶ</h2>
+    <p class="task-instruction" id="task3Instruction"></p>
+    <ul class="menubar" id="menubar" aria-label="メニュー"></ul>
+    <div class="judge" id="task3Judge" aria-live="polite" data-testid="task3-judge" style="margin-top:12px;"></div>
+  </section>
+
+  <!-- 課題４ -->
+  <section class="task">
+    <h2 class="task-title">課題４：ツールチップの内容を読み取る</h2>
+    <p class="task-instruction">「i」アイコンにマウスを乗せると確認コードが表示されます（離すと消えます）。確認コードを入力してください。</p>
+    <div class="task-row">
+      <span class="info-icon" id="infoIcon" tabindex="0" aria-label="確認コードを表示" data-testid="info-icon">i</span>
+      <label for="task4Input">確認コード</label>
+      <input type="text" id="task4Input" autocomplete="off" style="width:120px;" data-testid="task4-input">
+      <button type="button" id="task4Answer" data-testid="task4-answer">判定する</button>
+    </div>
+    <div class="judge" id="task4Judge" aria-live="polite" data-testid="task4-judge"></div>
+  </section>
+
+  <!-- 課題５ -->
+  <section class="task">
+    <h2 class="task-title">課題５：キーボードショートカットで保存する</h2>
+    <p class="task-instruction" id="task5Instruction"></p>
+    <label for="editor" class="hidden">メモ</label>
+    <textarea id="editor" data-testid="editor"></textarea>
+    <div class="save-state" id="saveState" data-testid="save-state">未保存</div>
+    <div class="judge" id="task5Judge" aria-live="polite" data-testid="task5-judge"></div>
+  </section>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- 課題１：ダブルクリックで編集 ----------
+  const task1From = "山田";
+  const task1To = "佐藤";
+  $("assignee").textContent = task1From;
+  $("task1Instruction").textContent =
+    `担当者の欄をダブルクリックすると入力欄に変わります。「${task1To}」に書き換えて Enter キーで確定してください（Esc キーで取り消し）。`;
+  $("assignee").addEventListener("dblclick", () => {
+    if ($("assigneeInput")) return;
+    const current = $("assignee").textContent;
+    $("assignee").innerHTML = '<input type="text" id="assigneeInput" autocomplete="off" aria-label="担当者" data-testid="assignee-input">';
+    const input = $("assigneeInput");
+    input.value = current;
+    input.focus();
+    input.select();
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const v = input.value.trim();
+        $("assignee").textContent = v;
+        Practice.judge("task1Judge", v === task1To, v === task1To ? "正解！" : `不正解（「${v}」で確定されました）`);
+      } else if (e.key === "Escape") {
+        $("assignee").textContent = current;
+      }
+    });
+  });
+
+  // ---------- 課題２：右クリックメニュー ----------
+  const FILES = ["見積書.xlsx", "請求書.pdf", "議事録.docx", "写真.png"];
+  const ACTIONS = ["開く", "コピー", "名前の変更", "削除", "プロパティ"];
+  const task2File = "請求書.pdf";
+  const task2Action = "削除";
+  $("task2Instruction").textContent =
+    `「${task2File}」を右クリックし、表示されたメニューから「${task2Action}」を選んでください。`;
+  $("files").innerHTML = FILES.map((f) => `<div class="file" tabindex="0" data-testid="file">📄<br>${f}</div>`).join("");
+
+  function closeMenu() {
+    const m = $("contextMenu");
+    if (m) m.remove();
+    document.querySelectorAll(".file.is-active").forEach((el) => el.classList.remove("is-active"));
+  }
+  $("files").querySelectorAll(".file").forEach((el, i) => {
+    el.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      closeMenu();
+      el.classList.add("is-active");
+      const menu = document.createElement("div");
+      menu.className = "context-menu";
+      menu.id = "contextMenu";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("data-testid", "context-menu");
+      ACTIONS.forEach((a) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.setAttribute("role", "menuitem");
+        item.textContent = a;
+        item.addEventListener("click", () => {
+          const ok = FILES[i] === task2File && a === task2Action;
+          Practice.judge("task2Judge", ok, ok ? "正解！" : `不正解（「${FILES[i]}」の「${a}」が選ばれました）`);
+          closeMenu();
+        });
+        menu.appendChild(item);
+      });
+      menu.style.left = e.clientX + "px";
+      menu.style.top = e.clientY + "px";
+      document.body.appendChild(menu);
+    });
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#contextMenu")) closeMenu(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+  window.addEventListener("scroll", closeMenu, true);
+
+  // ---------- 課題３：ホバーメニュー ----------
+  const MENU = {
+    "製品": ["新製品", "製品一覧", "価格表"],
+    "サポート": ["よくある質問", "ダウンロード", "お問い合わせ"],
+    "会社情報": ["会社概要", "採用情報", "アクセス"],
+  };
+  const task3Top = "サポート";
+  const task3Sub = "ダウンロード";
+  $("task3Instruction").textContent =
+    `メニューの「${task3Top}」にマウスを乗せると、サブメニューが開きます。「${task3Sub}」をクリックしてください。`;
+  $("menubar").innerHTML = Object.keys(MENU).map((top) => `
+    <li>
+      <button type="button" aria-haspopup="true" data-testid="menu-top">${top}</button>
+      <ul class="submenu" role="menu" aria-label="${top}">
+        ${MENU[top].map((s) => `<li><button type="button" role="menuitem" data-testid="menu-item">${s}</button></li>`).join("")}
+      </ul>
+    </li>`).join("");
+  $("menubar").querySelectorAll(".submenu").forEach((ul) => {
+    const top = ul.getAttribute("aria-label");
+    ul.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ok = top === task3Top && btn.textContent === task3Sub;
+        Practice.judge("task3Judge", ok, ok ? "正解！" : `不正解（「${top} ＞ ${btn.textContent}」が選ばれました）`);
+        btn.blur();
+      });
+    });
+  });
+
+  // ---------- 課題４：ツールチップ ----------
+  const task4Code = "K7Q2";
+  function showTooltip() {
+    if ($("tooltip")) return;
+    const icon = $("infoIcon");
+    const tip = document.createElement("div");
+    tip.className = "tooltip";
+    tip.id = "tooltip";
+    tip.setAttribute("role", "tooltip");
+    tip.setAttribute("data-testid", "tooltip");
+    tip.textContent = `確認コード：${task4Code}`;
+    const r = icon.getBoundingClientRect();
+    tip.style.left = r.left + window.scrollX + "px";
+    tip.style.top = r.bottom + window.scrollY + 6 + "px";
+    document.body.appendChild(tip);
+    icon.setAttribute("aria-describedby", "tooltip");
+  }
+  function hideTooltip() {
+    const tip = $("tooltip");
+    if (tip) tip.remove();
+    $("infoIcon").removeAttribute("aria-describedby");
+  }
+  $("infoIcon").addEventListener("mouseenter", showTooltip);
+  $("infoIcon").addEventListener("mouseleave", hideTooltip);
+  $("infoIcon").addEventListener("focus", showTooltip);
+  $("infoIcon").addEventListener("blur", hideTooltip);
+  $("task4Answer").addEventListener("click", () => {
+    Practice.judge("task4Judge", $("task4Input").value.trim().toUpperCase() === task4Code);
+  });
+
+  // ---------- 課題５：キーボードショートカット ----------
+  const task5Text = "本日の会議は15時からです";
+  $("task5Instruction").innerHTML =
+    `メモ欄に「${task5Text}」と入力し、<kbd>Ctrl</kbd> + <kbd>S</kbd>（Mac は <kbd>⌘</kbd> + <kbd>S</kbd>）で保存してください。ボタンはありません。`;
+  $("editor").addEventListener("input", () => { $("saveState").textContent = "未保存"; });
+  $("editor").addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault(); // ブラウザの「名前を付けて保存」を止める
+      const v = $("editor").value.trim();
+      const time = new Date().toLocaleTimeString("ja-JP");
+      $("saveState").textContent = `保存しました（${time}）`;
+      Practice.judge("task5Judge", v === task5Text, v === task5Text ? "正解！" : "不正解（保存された内容が指示と違います）");
+    }
+  });
+</script>
+  </div>
+</div>
+</body>
+</html>
