@@ -14,7 +14,7 @@ Playwright / Ranorex などのテスト自動化を練習するための静的�
 | assets/common.css | 全ページ共通スタイル（サイドバー・ボタン・入力欄など） |
 | assets/site.js | ページ一覧データ（トップページのカードとサイドバーを生成。ページ追加時はここを編集） |
 | assets/practice.js | 練習用の共通機能（乱数、判定表示） |
-| old/ | 改修前のサイト一式（比較用。`old/index.html` から開けます） |
+| old/ | 改修前のサイト一式（比較用。`old/index.html` から開けます。下記「old フォルダについて」参照） |
 | .nojekyll | GitHub Pages で Jekyll 処理を無効にするための空ファイル |
 
 ## ページ一覧
@@ -47,3 +47,13 @@ Playwright / Ranorex などのテスト自動化を練習するための静的�
 
 - Playwright：`await expect(page.locator('#task1Judge')).toHaveAttribute('data-result', 'ok')`
 - Ranorex：`.//div[@id='task1Judge' and @data-result='ok']` の存在を検証
+
+## old フォルダについて
+
+`old/` には、改修前（動きを追加する前）のサイト一式を比較用として残しています。
+トップページ下部の「改修前のサイト（old）を見る」リンクから開けます。
+
+新しいバージョンで問題がないことを確認できたら、削除して構いません。削除する場合は次の2点を行ってください。
+
+1. `old/` フォルダを削除する
+2. `index.html` の「改修前のサイト（old）を見る」リンク（`<p class="old-link">` の行）と、対応するスタイル（`.old-link`）を削除する
